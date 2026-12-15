@@ -240,7 +240,7 @@ The worker binds to `127.0.0.1:8787`. Configure `JELLYFIN_URL`, `JELLYFIN_API_KE
 
 `worker status` reports the transcription model and device (`whisperDevice`), translation provider and model, queue, and runner state. Its `gpu` field measures free NVIDIA VRAM and is `null` on Apple Silicon. `resourcePressure` contains the resource watchdog's enabled/blocked state, reason and latest snapshot. For Ollama translation, use `ollama ps` to inspect where the model is running.
 
-Configuration is read from an explicit `--env` file, the current directory's `.env`, the package/project `.env`, or `~/.config/subzero/.env`, in that order. Process environment variables override file values. The retired `~/.config/srtworker/.env` location is no longer discovered automatically; select it with `--env` during migration. The `srtworker` command and the existing macOS launchd label remain compatible.
+Configuration is read from an explicit `--env` file, the current directory's `.env`, the package/project `.env`, or `~/.config/subzero/.env`, in that order. Process environment variables override file values. The retired `~/.config/srtworker/.env` location is no longer discovered automatically; select it with `--env` during migration. The `srtworker` command remains compatible.
 
 Library sweeps use `AUTO_ENABLED`, `AUTO_WINDOW_START`, `AUTO_WINDOW_END`, and `WATCH_INTERVAL`. `IDLE_SHUTDOWN_MINUTES=15` enables idle shutdown; set it to `0` for a continuously running service.
 
@@ -465,7 +465,7 @@ Enable this behavior with `~/.config/subzero/compute.json`, or set `SUBZERO_COMP
 | Policy field | Required value |
 | --- | --- |
 | `ollama_url` | Plain HTTP loopback endpoint matching the translation configuration. |
-| `ollama_launch_agent` | Absolute path to a dedicated user launch-agent plist running only an absolute Ollama executable with `serve`. Its `OLLAMA_HOST` must match `ollama_url`. |
+| `ollama_launch_agent` | Absolute path to a plist describing the managed Ollama service: it must run only an absolute Ollama executable with `serve`. Its `OLLAMA_HOST` must match `ollama_url`. |
 | `lock_path` | Shared absolute lock-file path in an existing directory. |
 | `startup_timeout` | Optional service startup limit in seconds, default `30`. |
 | `shutdown_timeout` | Optional shutdown limit in seconds, default `30`. |
@@ -694,11 +694,11 @@ The worker daemon runs the same way on Linux, pointing `ExecStart` at
 The core CLI, watcher, and worker are cross-platform and CI-tested on Linux, macOS, and Windows. These features have platform requirements:
 
 * Native caption recovery (`fill-gaps`, `OCR_ENABLED=1`) uses Apple Vision and runs only on macOS. The worker defaults `OCR_ENABLED` to `1` on macOS and `0` elsewhere.
-* The shared compute policy (`~/.config/subzero/compute.json`) coordinates Ollama, Vision, and Whisper through launchd and is macOS-only. Leave the policy unset to keep portable behavior on Linux and Windows.
+* The shared compute policy (`~/.config/subzero/compute.json`) coordinates Ollama, Vision, and Whisper through a managed Ollama child process and is macOS-only. Leave the policy unset to keep portable behavior on Linux and Windows.
 * DeepL Free keychain fallback reads the key from macOS Keychain; on Linux and Windows set `DEEPL_API_KEY` explicitly.
 * The native LibreTranslate installer (`scripts/install_libretranslate.py`) supports macOS 14+ ARM64 only. On Linux and Windows, select another supported provider. The worker does not connect to a LibreTranslate HTTP server.
 
-`subzero worker start` uses launchd on macOS. On Linux and Windows there is no bundled service manager: run `subzero worker serve` in the foreground, or wrap it in systemd (Linux) or Task Scheduler/NSSM (Windows). All file paths, sidecar matching, and the interactive console handle Windows separators and loopback HTTP regardless of host.
+`subzero worker start` runs `subzero worker serve` in the foreground. There is no bundled service manager: wrap it in systemd (Linux) or Task Scheduler/NSSM (Windows), or start it from your shell of choice. All file paths, sidecar matching, and the interactive console handle Windows separators and loopback HTTP regardless of host.
 
 ---
 

@@ -16,6 +16,7 @@ Release notes follow [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) an
 
 ### Changed
 
+- Manage the shared compute policy's Ollama service as a child process instead of a launchd agent: startup spawns `ollama serve` in its own session, shutdown terminates the process group and verifies ownership from the lock-file receipts, and `subzero worker start` always serves in the foreground. The refill script drops its LaunchAgent retire path.
 - Run CI on pushes and pull requests for every branch.
 - Use English documentation and inline guidance, add feature-to-code references and an HTTP API reference, and correct provider fallback behavior, model defaults, and platform requirements.
 

@@ -485,16 +485,26 @@ class _Lifecycle:
     def __init__(self, policy, lock):
         self.policy = policy
         self.lock = lock
-        self.target = f'gui/{os.getuid()}/{policy.label}'
+        self._proc = None
 
     def _service(self):
-        response = _run(['/bin/launchctl', 'print', self.target])
-        if response.returncode:
-            if 'Could not find service' in response.stdout + response.stderr:
-                return False, None
-            raise RuntimeError('Cannot inspect the managed Ollama launch agent')
-        match = re.search(r'^\s*pid = (\d+)\s*$', response.stdout, re.MULTILINE)
-        return True, int(match[1]) if match else None
+        proc = self._proc
+        if proc is not None:
+            alive = proc.poll() is None
+            return alive, proc.pid if alive else None
+        # Across a restart the managed daemon is only known from the ownership
+        # records kept in the lock file.
+        processes = _processes()
+        for record in self._remembered():
+            live = processes.get(record.pid)
+            if live is None or not _same_process(record, live):
+                continue
+            try:
+                self._managed(live.pid, processes)
+            except RuntimeError:
+                continue
+            return True, live.pid
+        return False, None
 
     def _managed(self, pid, processes):
         process = processes.get(pid)
@@ -584,9 +594,10 @@ class _Lifecycle:
         groups = {process.group for process in scoped.values()}
         self._remember(scoped.values())
         if loaded:
-            response = _run(['/bin/launchctl', 'bootout', self.target], timeout=self.policy.shutdown_timeout)
-            if response.returncode:
-                raise RuntimeError('Failed to shut down the managed Ollama launch agent')
+            try:
+                os.killpg(pid, signal.SIGTERM)
+            except (ProcessLookupError, PermissionError):
+                pass
         while True:
             loaded, _ = self._service()
             processes = _processes()
@@ -623,22 +634,19 @@ class _Lifecycle:
 
     def start(self):
         deadline = time.monotonic() + self.policy.startup_timeout
-        response = _run(['/bin/launchctl', 'bootstrap', f'gui/{os.getuid()}', str(self.policy.agent)],
-                        timeout=self.policy.startup_timeout)
-        if response.returncode:
-            raise RuntimeError('Failed to start the managed Ollama launch agent')
+        proc = subprocess.Popen([str(self.policy.executable), 'serve'],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                start_new_session=True)
+        self._proc = proc
         while True:
-            loaded, pid = self._service()
-            if loaded and pid is not None:
-                processes = _processes()
-                try:
-                    self._managed(pid, processes)
-                except RuntimeError:
-                    # launchd can publish a PID before setting its final UID and group.
-                    pass
-                else:
-                    if self._ready():
-                        return
+            if proc.poll() is not None:
+                raise RuntimeError('Managed Ollama exited during startup')
+            try:
+                self._remember([self._managed(proc.pid, _processes())])
+            except RuntimeError:
+                pass  # Not visible in the process table yet; retry next pass.
+            if self._ready():
+                return
             if time.monotonic() >= deadline:
                 raise RuntimeError('Managed Ollama did not become ready before the startup timeout')
             time.sleep(.05)

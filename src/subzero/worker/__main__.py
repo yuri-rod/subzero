@@ -52,16 +52,9 @@ def run_worker_cmd(action: str = "serve", env_file: str | Path | None = None, po
 
     cmd = (action or "serve").lower()
     if cmd in ("start", "--start"):
-        if sys.platform == "darwin":
-            import subprocess
-            res = subprocess.run(["launchctl", "start", "com.yuri.srt-worker"], capture_output=True)
-            if res.returncode == 0:
-                print("subzero worker: started via launchd")
-                return 0
-        else:
-            print("subzero worker: no service manager on this platform; run 'subzero worker serve' "
-                  "in the foreground or wrap it in systemd (Linux) or Task Scheduler/NSSM (Windows)",
-                  file=sys.stderr)
+        print("subzero worker: no bundled service manager; run 'subzero worker serve' "
+              "in the foreground or wrap it in systemd (Linux) or Task Scheduler/NSSM (Windows)",
+              file=sys.stderr)
         cmd = "serve"
     if cmd in ("stop", "shutdown", "--stop"):
         code, body = _request("/shutdown", method="POST", token=token, port=effective_port)

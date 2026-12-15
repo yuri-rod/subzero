@@ -3,6 +3,7 @@ import json
 import multiprocessing
 import os
 import plistlib
+import signal
 import subprocess
 import sys
 import threading
@@ -287,14 +288,14 @@ def test_actual_lifecycle_waits_for_runner_after_daemon_exits(policy, monkeypatc
     late_runner = compute._Process(102, 1, 100, os.getuid(), 'later', 'ollama runner')
     snapshots = iter([{100: daemon, 101: runner}, {101: runner, 102: late_runner}, {102: late_runner}, {}])
     states = iter([(True, 100), (False, None), (False, None), (False, None)])
-    calls = []
+    kills = []
     monkeypatch.setattr(lifecycle, '_service', lambda: next(states))
     monkeypatch.setattr(lifecycle, '_port_open', lambda: False)
     monkeypatch.setattr(compute, '_processes', lambda: next(snapshots))
-    monkeypatch.setattr(compute, '_run', lambda argv, **kw: calls.append(argv) or type('Response', (), {'returncode': 0})())
+    monkeypatch.setattr('os.killpg', lambda pgid, sig: kills.append((pgid, sig)))
     try:
         lifecycle.stop()
-        assert calls == [['/bin/launchctl', 'bootout', f'gui/{os.getuid()}/com.example.ollama']]
+        assert kills == [(100, signal.SIGTERM)]
         assert lifecycle._remembered() == []
     finally:
         os.close(lock)
@@ -332,19 +333,32 @@ def test_lifecycle_will_not_manage_an_unowned_daemon(policy, monkeypatch):
         os.close(lock)
 
 
-def test_bootstrap_uses_only_fixed_arguments_after_shutdown(policy, monkeypatch):
+def test_start_spawns_the_managed_ollama_serve_child(policy, monkeypatch):
     cfg = compute._load_policy()
     lock = os.open(cfg.lock_path, os.O_RDWR | os.O_CREAT, 0o600)
     lifecycle = compute._Lifecycle(cfg, lock)
-    daemon = compute._Process(100, 1, 100, os.getuid(), 'start', f'{cfg.executable} serve')
-    calls = []
-    monkeypatch.setattr(compute, '_run', lambda argv, **kw: calls.append(argv) or type('Response', (), {'returncode': 0})())
-    monkeypatch.setattr(lifecycle, '_service', lambda: (True, 100))
-    monkeypatch.setattr(compute, '_processes', lambda: {100: daemon})
+    child = compute._Process(4242, os.getpid(), 4242, os.getuid(), 'start', f'{cfg.executable} serve')
+    spawned = []
+
+    class Child:
+        pid = 4242
+
+        def poll(self):
+            return None
+
+    def popen(argv, **kw):
+        spawned.append((argv, kw))
+        return Child()
+
+    monkeypatch.setattr(compute.subprocess, 'Popen', popen)
+    monkeypatch.setattr(compute, '_processes', lambda: {4242: child})
     monkeypatch.setattr(lifecycle, '_ready', lambda: True)
     try:
         lifecycle.start()
-        assert calls == [['/bin/launchctl', 'bootstrap', f'gui/{os.getuid()}', str(cfg.agent)]]
+        assert spawned == [([str(cfg.executable), 'serve'],
+                            {'stdout': subprocess.DEVNULL, 'stderr': subprocess.DEVNULL,
+                             'start_new_session': True})]
+        assert lifecycle._remembered() == [child]
     finally:
         os.close(lock)
 
@@ -442,16 +456,19 @@ def test_group_writable_policy_is_rejected(policy, lifecycle):
             pytest.fail('unsafe policy cannot start compute')
 
 
-def test_failed_bootout_never_claims_shutdown_complete(policy, monkeypatch):
-    cfg = compute._load_policy()
+def test_unconfirmed_shutdown_keeps_the_ownership_receipt(policy, monkeypatch):
+    from dataclasses import replace
+
+    cfg = replace(compute._load_policy(), shutdown_timeout=.01)
     lock = os.open(cfg.lock_path, os.O_RDWR | os.O_CREAT, 0o600)
     lifecycle = compute._Lifecycle(cfg, lock)
     daemon = compute._Process(100, 1, 100, os.getuid(), 'start', f'{cfg.executable} serve')
     monkeypatch.setattr(lifecycle, '_service', lambda: (True, 100))
     monkeypatch.setattr(compute, '_processes', lambda: {100: daemon})
-    monkeypatch.setattr(compute, '_run', lambda *a, **kw: type('Response', (), {'returncode': 5})())
+    monkeypatch.setattr(lifecycle, '_port_open', lambda: False)
+    monkeypatch.setattr('os.killpg', lambda pgid, sig: None)
     try:
-        with pytest.raises(compute.ComputeShutdownError, match='Failed to shut down'):
+        with pytest.raises(compute.ComputeShutdownError, match='not confirmed'):
             lifecycle.stop()
         assert lifecycle._remembered() == [daemon]
     finally:
@@ -641,39 +658,44 @@ def test_process_receipt_rejects_duplicate_pids(policy):
         os.close(lock)
 
 
-def test_start_waits_for_launchd_to_settle_daemon_identity_before_http(policy, monkeypatch):
+def test_start_records_the_child_before_waiting_for_readiness(policy, monkeypatch):
     cfg = compute._load_policy()
-    lifecycle = compute._Lifecycle(cfg, -1)
-    transient = compute._Process(100, 1, 1, 0, 'start', f'{cfg.executable} serve')
-    settled = compute._Process(100, 1, 100, os.getuid(), 'start', f'{cfg.executable} serve')
-    snapshots = iter([{100: transient}, {100: settled}])
+    lock = os.open(cfg.lock_path, os.O_RDWR | os.O_CREAT, 0o600)
+    lifecycle = compute._Lifecycle(cfg, lock)
+    child = compute._Process(4242, os.getpid(), 4242, os.getuid(), 'start', f'{cfg.executable} serve')
     events = []
 
-    def processes():
-        snapshot = next(snapshots)
-        events.append(('identity', snapshot[100].uid, snapshot[100].group))
-        return snapshot
+    class Child:
+        pid = 4242
 
-    monkeypatch.setattr(compute, '_run', lambda *a, **kw: type('Response', (), {'returncode': 0})())
-    monkeypatch.setattr(lifecycle, '_service', lambda: (True, 100))
-    monkeypatch.setattr(compute, '_processes', processes)
+        def poll(self):
+            return None
+
+    monkeypatch.setattr(compute.subprocess, 'Popen', lambda *a, **kw: Child())
+    monkeypatch.setattr(compute, '_processes', lambda: {4242: child})
     monkeypatch.setattr(lifecycle, '_ready', lambda: events.append('http ready') or True)
     lifecycle.start()
-    assert events == [('identity', 0, 1), ('identity', os.getuid(), 100), 'http ready']
+    assert events == ['http ready']
+    assert lifecycle._remembered() == [child]
+    os.close(lock)
 
 
-def test_start_never_checks_http_when_daemon_identity_remains_wrong(policy, monkeypatch):
-    from dataclasses import replace
+def test_start_raises_when_the_child_exits_before_ready(policy, monkeypatch):
+    cfg = compute._load_policy()
+    lock = os.open(cfg.lock_path, os.O_RDWR | os.O_CREAT, 0o600)
+    lifecycle = compute._Lifecycle(cfg, lock)
 
-    cfg = replace(compute._load_policy(), startup_timeout=.01)
-    lifecycle = compute._Lifecycle(cfg, -1)
-    wrong = compute._Process(100, 1, 1, 0, 'start', f'{cfg.executable} serve')
-    monkeypatch.setattr(compute, '_run', lambda *a, **kw: type('Response', (), {'returncode': 0})())
-    monkeypatch.setattr(lifecycle, '_service', lambda: (True, 100))
-    monkeypatch.setattr(compute, '_processes', lambda: {100: wrong})
-    monkeypatch.setattr(lifecycle, '_ready', lambda: pytest.fail('Unverified daemon must not receive HTTP'))
-    with pytest.raises(RuntimeError, match='startup timeout'):
+    class Dead:
+        pid = 4242
+
+        def poll(self):
+            return 0
+
+    monkeypatch.setattr(compute.subprocess, 'Popen', lambda *a, **kw: Dead())
+    monkeypatch.setattr(lifecycle, '_ready', lambda: pytest.fail('An exited child must not receive HTTP'))
+    with pytest.raises(RuntimeError, match='exited during startup'):
         lifecycle.start()
+    os.close(lock)
 
 
 def test_reap_process_group_kills_orphaned_grandchildren_after_parent_exits(tmp_path):
