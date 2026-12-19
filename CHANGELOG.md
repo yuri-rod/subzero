@@ -16,6 +16,8 @@ Release notes follow [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) an
 
 ### Changed
 
+- Use Python 3.11 through 3.14 for speech, worker and development installs to pick up patched file locking. The core CLI still supports Python 3.10.
+- Refresh the 17-wheel LibreTranslate environment for Apple Silicon and CPython 3.13.18. Install it in a fresh directory before switching the worker.
 - Manage the shared compute policy's Ollama service as a child process instead of a launchd agent: startup spawns `ollama serve` in its own session, shutdown terminates the process group and verifies ownership from the lock-file receipts, and `subzero worker start` always serves in the foreground. The refill script drops its LaunchAgent retire path.
 - Run CI on pushes and pull requests for every branch.
 - Use English documentation and inline guidance, add feature-to-code references and an HTTP API reference, and correct provider fallback behavior, model defaults, and platform requirements.

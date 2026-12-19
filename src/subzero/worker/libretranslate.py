@@ -18,11 +18,11 @@ import zipfile
 PACKAGE_SHA256 = '1d1cd5e9540c6b38c258bed002a42d3b311b8a189acb74feaa311ef30d175c5b'
 SEGMENTER_SHA256 = '6fa9f3a3b201687bd43e329b2b0736789efc97b37883b5b759b31988dca9f353'
 DEPENDENCIES = {
-    'argos-translate-lt': '1.12.1', 'ctranslate2': '4.8.2', 'minisbd': '0.9.5',
-    'onnxruntime': '1.30.0', 'sentencepiece': '0.2.2', 'numpy': '2.5.3', 'sacremoses': '0.1.1',
-    'PyYAML': '6.0.3', 'click': '8.5.0', 'cloudpickle': '3.1.2', 'filelock': '3.32.6',
-    'flatbuffers': '25.12.19', 'joblib': '1.6.0', 'packaging': '26.3',
-    'protobuf': '7.36.1', 'regex': '2026.9.10', 'tqdm': '4.70.1',
+    'argos-translate-lt': '1.12.1', 'ctranslate2': '4.9.4', 'minisbd': '0.9.5',
+    'onnxruntime': '1.32.0', 'sentencepiece': '0.2.3', 'numpy': '2.5.5', 'sacremoses': '0.1.1',
+    'PyYAML': '6.0.5', 'click': '8.5.1', 'cloudpickle': '3.1.3', 'filelock': '4.7.0',
+    'flatbuffers': '26.12.11', 'joblib': '1.6.0', 'packaging': '26.4',
+    'protobuf': '7.37.1', 'regex': '2026.12.19', 'tqdm': '4.70.2',
 }
 OPTIONS = {'device': 'cpu', 'model_provider': 'OPENNMT', 'inter_threads': 1,
            'intra_threads': 2, 'batch_size': 32, 'beam_size': 4,

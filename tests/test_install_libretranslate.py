@@ -169,7 +169,7 @@ def test_wrong_language_is_rejected_before_extraction(installer, tmp_path):
 def test_unsupported_interpreter_does_not_create_runtime(installer, tmp_path, monkeypatch):
     monkeypatch.setattr(installer, '_run', lambda argv: subprocess.CompletedProcess(
         argv, 0, json.dumps(['CPython', '3.14.0', 'darwin', 'arm64', '26.0'])))
-    with pytest.raises(ValueError, match='3.13.15'):
+    with pytest.raises(ValueError, match='3.13.18'):
         installer.install(tmp_path / 'runtime', Path('/python'), Path('/uv'))
     assert not (tmp_path / 'runtime').exists()
 
@@ -183,7 +183,7 @@ def synthetic_install(installer, tmp_path, monkeypatch, *, failure=None):
         pin.update(size=5, sha256=hashlib.sha256(b'wheel').hexdigest())
     manifest_path = tmp_path / 'manifest.json'
     manifest_path.write_text(json.dumps(manifest))
-    monkeypatch.setattr(installer, 'check_interpreter', lambda *args: ['CPython', '3.13.15', 'darwin', 'arm64', '26.0'])
+    monkeypatch.setattr(installer, 'check_interpreter', lambda *args: ['CPython', '3.13.18', 'darwin', 'arm64', '26.0'])
     def download(pin, target):
         import io
         content = package if pin['filename'].endswith('.argosmodel') else (

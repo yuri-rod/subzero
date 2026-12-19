@@ -146,7 +146,7 @@ def extract_package(archive_path, destination):
 def _load_manifest(path):
     manifest = json.loads(path.read_text('utf-8'))
     if (manifest.get('schema') != 1 or manifest.get('platform') != 'darwin'
-            or manifest.get('machine') != 'arm64' or manifest.get('python_version') != '3.13.15'
+            or manifest.get('machine') != 'arm64' or manifest.get('python_version') != '3.13.18'
             or not isinstance(manifest.get('wheels'), list) or len(manifest['wheels']) != 17):
         raise ValueError('Unexpected runtime manifest')
     names = set()
@@ -178,7 +178,7 @@ def check_interpreter(python, manifest):
     identity = json.loads(probe.stdout)
     if (identity[:4] != ['CPython', manifest['python_version'], 'darwin', 'arm64']
             or not identity[4] or int(identity[4].split('.')[0]) < 14):
-        raise ValueError('Pinned runtime requires native macOS 14+ ARM64 CPython 3.13.15')
+        raise ValueError('Pinned runtime requires native macOS 14+ ARM64 CPython 3.13.18')
     if not hasattr(os, 'O_NOFOLLOW') or not hasattr(os, 'O_NONBLOCK'):
         raise ValueError('Installer requires POSIX file-open protections')
     return identity
@@ -256,7 +256,7 @@ def install(runtime, python, uv, manifest_path=MANIFEST, *, model=None, segmente
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runtime', type=Path, default=Path.home() / '.local/share/subzero/libretranslate')
-    parser.add_argument('--python', type=Path, required=True, help='Existing native CPython 3.13.15 interpreter')
+    parser.add_argument('--python', type=Path, required=True, help='Existing native CPython 3.13.18 interpreter')
     parser.add_argument('--uv', type=Path, default=Path(shutil.which('uv') or 'uv'))
     parser.add_argument('--model', type=Path, help='Reuse the pinned .argosmodel file without downloading it')
     parser.add_argument('--segmenter', type=Path, help='Reuse the pinned English en.onnx file')

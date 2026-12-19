@@ -44,7 +44,7 @@ issues; `1` means a file needs work, could not be read, or no files matched.
 Install the optional speech dependencies for timing verification:
 
 ```console
-pip install 'subzero-cli[sync]'
+python -m pip install '.[sync]'
 subzero verify-sync movie.mkv movie.pt-BR.srt
 ```
 
@@ -154,7 +154,7 @@ Inference throughput, latency, memory sampling, and quantization benchmarks acro
 Install the benchmark tool and run a workload:
 
 ```console
-pip install subzero-benchmark
+python -m pip install git+https://github.com/yuri-rod/subzero-benchmark.git
 subzero-benchmark --config /path/to/benchmark.json --output /path/to/results.json
 ```
 
@@ -405,12 +405,12 @@ Compare provider output and elapsed time on your own subtitle workload before se
 
 Set `TRANSLATION_PROVIDER=libretranslate` to use LibreTranslate's `argos-translate-lt` engine directly in an isolated Python process. This integration supports English to Brazilian Portuguese through the direct `en` to `pb` package, version 1.9. It does not run the LibreTranslate HTTP server or send dialogue to an external translation service.
 
-The pinned installer currently supports native macOS 14+ ARM64 with CPython 3.13.15. Run it from a repository checkout with `uv` installed:
+The pinned installer supports native macOS 14+ ARM64 with CPython 3.13.18. If you already have a runtime, install into a new directory and point `LIBRETRANSLATE_RUNTIME` there after verification. Run it from a repository checkout with `uv` installed:
 
 ```sh
-uv python install 3.13.15
+uv python install 3.13.18
 python3 scripts/install_libretranslate.py \
-  --python "$(uv python find 3.13.15)" \
+  --python "$(uv python find 3.13.18)" \
   --runtime "$HOME/.local/share/subzero/libretranslate"
 ```
 

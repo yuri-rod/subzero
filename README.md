@@ -38,7 +38,7 @@ The synthetic example produces:
 
 The original is saved as `demo-backup/demo.srt`. `fix` modifies its input unless `--dry-run` is set. It writes a uniquely created temporary file in the same directory, preserves permission bits, and replaces the input only after writing the complete result. Existing backups are retained by basename; use a separate backup directory for sources that share a filename.
 
-For the published CLI without a checkout, use `pip install subzero-cli` or `uv tool install subzero-cli`.
+To install directly from GitHub, run `python -m pip install git+https://github.com/yuri-rod/subzero.git`.
 
 ## Capabilities
 
@@ -48,7 +48,7 @@ For the published CLI without a checkout, use `pip install subzero-cli` or `uv t
 - Translate through an explicitly configured provider; recover burned-in English captions with Apple Vision on macOS.
 - Inspect, cancel, and resume worker jobs through the CLI or bearer-authenticated HTTP API.
 
-Install `subzero-cli[sync]` for timing analysis or `subzero-cli[worker]` for the daemon. Video workflows need FFmpeg and ffprobe. The toolkit is written in Python, with a small Swift bridge to Apple Vision for OCR. That feature needs macOS and the Swift compiler. Translation engines and transcription models are configured separately; the example above uses none of them.
+Use Python 3.11 through 3.14 for the optional speech and worker dependencies. From the checkout, run `python -m pip install '.[sync]'` for timing analysis or `python -m pip install '.[worker]'` for the daemon. Video workflows need FFmpeg and ffprobe. The toolkit is written in Python, with a small Swift bridge to Apple Vision for OCR. That feature needs macOS and the Swift compiler. Translation engines and transcription models are configured separately; the example above uses none of them.
 
 See the [command and worker reference](docs/usage.md) for recipes, provider configuration, API requests, platform requirements, and service setup. `subzero COMMAND --help` shows the installed command's options.
 
@@ -136,7 +136,7 @@ Run the recovery and file-safety tests without a media server or translation pro
 python -m pytest tests/worker/test_jobs.py tests/worker/test_syncflow.py tests/test_core.py tests/test_watch.py
 ```
 
-These tests use temporary files, SQLite databases, and mocked providers. CI runs on pushes and pull requests for every branch, with Python 3.10 through 3.13 on Linux, macOS, and Windows. Real media-server delivery, provider quality, and complete OCR scans need separate integration validation, tracked in [TODO.md](TODO.md).
+These tests use temporary files, SQLite databases, and mocked providers. CI runs the full suite on Python 3.11 through 3.14 on Linux, macOS, and Windows. Linux also runs the core cleanup, conversion and watch tests on Python 3.10 and 3.15. Real media-server delivery, provider quality, and complete OCR scans need separate integration validation, tracked in [TODO.md](TODO.md).
 
 For a contribution, reproduce the behavior with a focused test, preserve existing CLI and library contracts, and run the relevant suite. Reuse existing helpers and the standard library before adding dependencies. Keep optional integrations behind their existing extras. Write docs, comments, and user-facing messages in English. Release history is in [CHANGELOG.md](CHANGELOG.md).
 
